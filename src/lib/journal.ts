@@ -40,13 +40,13 @@ const reviewByBook = new Map<string, string>();
 const ideaId = (n: Note) => `i-${anchor(n).slice(2)}`;
 
 for (const b of books) {
-  if (b.review && b.finished) {
+  if (b.summary && b.finished) {
     const id = `r-${b.slug}`;
     reviewByBook.set(b.slug, id);
-    const { out, more } = clip(lines(b.review), 70);
+    const { out, more } = clip(lines(b.summary), 70);
     entries.push({
       id, kind: 'review', date: b.finished.slice(0, 10), title: b.short, href: `/library/${b.slug}/`,
-      excerpt: out, more: more || !!(b.impressions || b.changed || b.refNotes.length || b.who.length),
+      excerpt: out, more: more || !!(b.critique || b.questions.length || b.impressions || b.changed || b.refNotes.length || b.who.length),
       meta: [b.author, (b as any).rank ? `#${(b as any).rank} in my library` : null].filter(Boolean) as string[],
       pill: b.rating === 'Lifechanging' || b.rating === '5-Star' ? b.rating : null,
       links: [], bookSlug: b.slug,
@@ -115,7 +115,7 @@ export const weeks: { start: string; n: number }[] = [];
 for (let i = 51; i >= 0; i--) { const d = new Date(`${lastWeek}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - i * 7); weeks.push({ start: d.toISOString().slice(0, 10), n: 0 }); }
 const weekIdx = new Map(weeks.map((w, i) => [w.start, i]));
 const bump = (d: string | null | undefined, k = 1) => { if (!d) return; const i = weekIdx.get(weekOf(d)); if (i != null) weeks[i].n += k; };
-for (const b of books) { if (b.review) bump(b.finished); for (const r of b.refNotes) bump(r.created); }
+for (const b of books) { if (b.summary) bump(b.finished); for (const r of b.refNotes) bump(r.created); }
 for (const n of allNotes) bump(n.created);
 
 const year = end.slice(0, 4);

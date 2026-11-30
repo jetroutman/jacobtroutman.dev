@@ -44,25 +44,32 @@ async function refNote(id) {
   };
 }
 
-// Book page sections (prompt callouts skipped everywhere):
+// Book page sections (prompt callouts skipped everywhere).
+// Current non-fiction layout (Nov 2026):
+//   "Unity Statement" → unity (Jacob's one-sentence summary of the whole book)
+//   "Critique" → critique (one sentence on where the book falls short)
+//   "💬 Discussion Questions" → questions (bullets)
+//   "✍️ My Top 3 Quotes" → quotes (bullets)
+// Older layout, still read for pages not yet moved over:
 //   "🚀 The Book in 3 Sentences" → review (paragraphs and bullets; an AI apology line is dropped)
 //   "🎨 Impressions" → impressions (Jacob's own words)
 //   "Who Should Read It?" → bullets (if a "Questions to ask yourself" list comes first, only the bullets after "Who should read this book:")
 //   "☘️ How the Book Changed Me" → changed (Jacob's own words)
 function extract(blocks) {
-  const out = { review: [], impressions: [], who: [], changed: [] };
+  const out = { unity: [], critique: [], questions: [], quotes: [], review: [], impressions: [], who: [], changed: [] };
   let mode = null;
   for (const b of blocks) {
     const t = b.type, body = b[t] || {};
     if (t.startsWith('heading_')) {
       const h = text(body.rich_text).toLowerCase();
-      mode = h.includes('3 sentences') ? 'review' : h.includes('impressions') ? 'impressions' : h.includes('who should read') ? 'who' : h.includes('changed me') ? 'changed' : null;
+      mode = h.includes('unity statement') ? 'unity' : h.includes('critique') ? 'critique' : h.includes('discussion questions') ? 'questions' : h.includes('top 3 quotes') ? 'quotes' : h.includes('3 sentences') ? 'review' : h.includes('impressions') ? 'impressions' : h.includes('who should read') ? 'who' : h.includes('changed me') ? 'changed' : null;
       continue;
     }
     if (t === 'callout' || !mode) continue;
     const line = text(body.rich_text);
     if (!line) continue;
     const bullet = t === 'bulleted_list_item' || t === 'numbered_list_item';
+    if (mode === 'questions' || mode === 'quotes') { if (bullet) out[mode].push(line); continue; }
     if (mode === 'who') {
       if (t === 'paragraph' && /questions to ask/i.test(line)) { mode = 'whoQs'; continue; }
       if (bullet) out.who.push(line);
@@ -73,7 +80,7 @@ function extract(blocks) {
     if (t === 'paragraph' || t === 'quote' || bullet) out[mode].push(bullet ? `• ${line}` : line);
   }
   const join = (a) => a.join('\n') || null;
-  return { review: join(out.review), impressions: join(out.impressions), who: out.who, changed: join(out.changed) };
+  return { unity: join(out.unity), critique: join(out.critique), questions: out.questions, quotes: out.quotes, review: join(out.review), impressions: join(out.impressions), who: out.who, changed: join(out.changed) };
 }
 
 try {
@@ -82,7 +89,7 @@ try {
   const books = [];
   for (const p of pages) {
     const P = p.properties;
-    const { review, impressions, who, changed } = extract(await allBlocks(p.id));
+    const { unity, critique, questions, quotes, review, impressions, who, changed } = extract(await allBlocks(p.id));
     const noteIds = await relationIds(p.id, P.References);
     const notes = [];
     for (const nid of noteIds) { try { notes.push(await refNote(nid)); } catch (e) { console.warn(`[library] note ${nid}: ${e.message}`); } }
@@ -97,6 +104,10 @@ try {
       rating: P['Rating 2023']?.select?.name || null,
       finished: P['Last Read']?.date?.start || P['Date Finished (First Time)']?.date?.start || null,
       notes: notes.length || null,
+      unity,
+      critique,
+      questions,
+      quotes,
       review,
       impressions,
       who,
@@ -105,9 +116,9 @@ try {
     });
   }
   await writeFile(OUT, JSON.stringify({ source: 'notion', syncedAt: new Date().toISOString(), books }, null, 1));
-  console.log(`[library] Synced ${books.length} published books (${books.filter((b) => b.review).length} with reviews, ${books.reduce((n, b) => n + b.refNotes.length, 0)} notes).`);
+  console.log(`[library] Synced ${books.length} published books (${books.filter((b) => b.unity).length} with unity statements, ${books.filter((b) => b.review).length} with old reviews, ${books.reduce((n, b) => n + b.refNotes.length, 0)} notes).`);
   // Short summary for checking the sync from CI logs (all of this is public on the site anyway).
-  for (const b of books.filter((x) => x.review || x.notes)) console.log(`[library]  - ${b.title.slice(0, 40)} | notes ${b.notes ?? 0} | who ${b.who.length} | imp ${b.impressions ? 'y' : 'n'} | changed ${b.changed ? 'y' : 'n'} | ${(b.review || '').slice(0, 70).replace(/\n/g, ' ')}`);
+  for (const b of books.filter((x) => x.unity || x.review || x.notes)) console.log(`[library]  - ${b.title.slice(0, 40)} | notes ${b.notes ?? 0} | unity ${b.unity ? 'y' : 'n'} | critique ${b.critique ? 'y' : 'n'} | qs ${b.questions.length} | quotes ${b.quotes.length} | who ${b.who.length} | imp ${b.impressions ? 'y' : 'n'} | changed ${b.changed ? 'y' : 'n'} | ${(b.unity || b.review || '').slice(0, 70).replace(/\n/g, ' ')}`);
 } catch (err) {
   // A Notion hiccup should never block a deploy: keep the last committed snapshot.
   console.warn(`[library] Sync failed, keeping the committed snapshot: ${err.message}`);

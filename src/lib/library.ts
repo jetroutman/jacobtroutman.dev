@@ -5,6 +5,7 @@ export type Book = {
   id: string; title: string; author: string | null; kind: string | null;
   genres: string[]; topics: string[]; score: number | null; rating: string | null;
   finished: string | null; notes: number | null; review: string | null; who: string[];
+  unity?: string | null; critique?: string | null; questions?: string[]; quotes?: string[];
   impressions?: string | null; changed?: string | null; refNotes?: RefNote[];
 };
 export type RefNote = { id: string; title: string; type: string | null; page: number | null; quote: string | null; interpretation: string | null; created: string | null };
@@ -17,8 +18,11 @@ export const books = (data.books as Book[]).map((b) => {
   const tags = [...new Set([...b.genres, ...b.topics])];
   const finishedLabel = b.finished ? new Date(`${b.finished.slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : null;
   const refNotes = b.refNotes || [];
-  const hasPage = !!(b.review || b.impressions || b.changed || refNotes.length);
-  return { ...b, refNotes, hasPage, short: short.trim(), subtitle: rest.join(': ').trim() || null, fiction, tags, finishedLabel, slug: `${slugify(short)}-${b.id.slice(-4)}` };
+  const questions = b.questions || [], quotes = b.quotes || [];
+  // A unity statement means the page is on the new layout; the summary is whichever it has.
+  const summary = b.unity || b.review || null;
+  const hasPage = !!(summary || b.impressions || b.changed || refNotes.length);
+  return { ...b, refNotes, questions, quotes, summary, hasPage, short: short.trim(), subtitle: rest.join(': ').trim() || null, fiction, tags, finishedLabel, slug: `${slugify(short)}-${b.id.slice(-4)}` };
 }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || (b.finished || '').localeCompare(a.finished || ''));
 
 // Ranking = Jacob's Rating Score, highest first. Ties share a rank (1, 2, 2, 4); unscored books are unranked.

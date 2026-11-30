@@ -23,13 +23,20 @@ const chunks = (t?: string | null): Chunk[] => {
   }
   return out;
 };
-const sections = [
+// New layout (a unity statement exists): unity, critique, discussion questions, top 3 quotes.
+// Older pages keep their 3-sentence review, impressions, "how it changed me" and "who should read it".
+const modern = !!b.unity;
+const sections = (modern ? [
+  { label: 'The book in one sentence', text: b.unity },
+  { label: 'Where it falls short', text: b.critique },
+] : [
   { label: 'The book in 3 sentences', text: b.review },
   { label: 'My impressions', text: b.impressions },
   { label: 'How it changed me', text: b.changed },
-].filter((s) => s.text);
+]).filter((s) => s.text);
+const who = modern ? [] : b.who;
 const groups = groupNotes(b.refNotes);
-const desc = (b.review || b.impressions || `My notes on ${b.short}.`).split('\n')[0].replace(/^• /, '');
+const desc = (b.summary || b.impressions || `My notes on ${b.short}.`).split('\n')[0].replace(/^• /, '');
 ---
 <Base page="library-book" title={`${b.short} · Library · Jacob Troutman`} description={desc}>
   <article class="wrap">
@@ -50,16 +57,28 @@ const desc = (b.review || b.impressions || `My notes on ${b.short}.`).split('\n'
           <p class="mono-label">{s.label}</p>
           {chunks(s.text).map((c) => c.kind === 'p' ? <p class="body">{c.text}</p> : <ul class="list">{c.items.map((x) => <li>{x}</li>)}</ul>)}
         </section>
-        {i === 0 && b.who.length > 0 && (
+        {i === 0 && who.length > 0 && (
           <section>
             <p class="mono-label">Who should read it</p>
-            <ul class="who">{b.who.map((w) => <li>{w}</li>)}</ul>
+            <ul class="who">{who.map((w) => <li>{w}</li>)}</ul>
           </section>
         )}
       </>
     ))}
-    {sections.length === 0 && b.who.length > 0 && (
-      <section><p class="mono-label">Who should read it</p><ul class="who">{b.who.map((w) => <li>{w}</li>)}</ul></section>
+    {sections.length === 0 && who.length > 0 && (
+      <section><p class="mono-label">Who should read it</p><ul class="who">{who.map((w) => <li>{w}</li>)}</ul></section>
+    )}
+    {modern && b.questions.length > 0 && (
+      <section data-read={`book:${b.slug}:questions`} data-words={wordCount(...b.questions)}>
+        <p class="mono-label">Questions worth talking about</p>
+        <ul class="list">{b.questions.map((q) => <li>{q}</li>)}</ul>
+      </section>
+    )}
+    {modern && b.quotes.length > 0 && (
+      <section data-read={`book:${b.slug}:quotes`} data-words={wordCount(...b.quotes)}>
+        <p class="mono-label">My top 3 quotes</p>
+        {b.quotes.map((q) => <blockquote class="top-quote">{q}</blockquote>)}
+      </section>
     )}
 
     {b.refNotes.length > 0 && (

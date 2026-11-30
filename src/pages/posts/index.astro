@@ -8,7 +8,7 @@ import IdeaMapMini from '../../components/IdeaMapMini.astro';
 import '../../styles/pages/posts.css';
 // Where the posts come from: the Library and the idea map, each with a taste of what's inside.
 const top = books.filter((b) => b.rank != null).slice(0, 3);
-const reviews = books.filter((b) => b.review).length;
+const reviews = books.filter((b) => b.summary).length;
 const fmt = (d: string | null) => (d ? new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '');
 ---
 <Base page="posts" title="Posts · Jacob Troutman" description="Essays built from my reading notes. Reading them earns ink; ink opens my notes.">
