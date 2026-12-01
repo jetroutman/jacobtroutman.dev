@@ -21,8 +21,8 @@ const relationIds = (pageId, prop) => relIds(pageId, prop?.relation ? { ...prop,
 const trimQuote = (q) => { const w = q.split(/\s+/); return w.length > 60 ? `${w.slice(0, 50).join(' ')}…` : q; };
 
 // A Reference Box (literature) note: "Quote" section, "Bibliography", "Interpretation" (Jacob's own words).
-// Older notes have no headings, just paragraphs in Jacob's words: a leading "Chapter …" line becomes the
-// note's chapter and the rest is read as the interpretation.
+// A leading "Chapter …" line (before any heading) becomes the note's chapter. Older notes have no headings,
+// just paragraphs in Jacob's words: those are read as the interpretation.
 async function refNote(id) {
   const page = await call(`/pages/${id}`);
   const P = page.properties;
@@ -37,10 +37,8 @@ async function refNote(id) {
     if (mode === 'i' && ['paragraph', 'bulleted_list_item', 'numbered_list_item', 'quote'].includes(t)) interp.push(t === 'paragraph' || t === 'quote' ? line : `• ${line}`);
   }
   let chapter = null;
-  if (!quote.length && !interp.length && loose.length) {
-    if (/^chapter\b/i.test(loose[0])) chapter = loose.shift();
-    interp.push(...loose);
-  }
+  if (loose.length && /^chapter\b/i.test(loose[0])) chapter = loose.shift();
+  if (!quote.length && !interp.length) interp.push(...loose);
   return {
     id: id.replace(/-/g, ''),
     title: text(P.Title?.title),
@@ -78,7 +76,9 @@ function extract(blocks) {
     const line = text(body.rich_text);
     if (!line) continue;
     const bullet = t === 'bulleted_list_item' || t === 'numbered_list_item';
-    if (mode === 'questions' || mode === 'quotes') { if (bullet) out[mode].push(line); continue; }
+    if (mode === 'questions') { if (bullet) out.questions.push(line); continue; }
+    // Top 3 quotes are usually mentions of Reference notes: keep the note's ID so the quote text can be shown.
+    if (mode === 'quotes') { if (bullet) out.quotes.push({ line, ref: (body.rich_text || []).find((r) => r.type === 'mention' && r.mention?.page)?.mention.page.id.replace(/-/g, '') || null }); continue; }
     if (mode === 'who') {
       if (t === 'paragraph' && /questions to ask/i.test(line)) { mode = 'whoQs'; continue; }
       if (bullet) out.who.push(line);
@@ -116,7 +116,8 @@ try {
       unity,
       critique,
       questions,
-      quotes,
+      // A quote that mentions one of the book's Reference notes shows that note's quote; otherwise the bullet text.
+      quotes: quotes.map((q) => { const n = q.ref && notes.find((x) => x.id === q.ref); return n?.quote ? { text: n.quote, title: n.title, page: n.page } : { text: q.line }; }),
       review,
       impressions,
       who,

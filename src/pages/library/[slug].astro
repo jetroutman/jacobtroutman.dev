@@ -75,9 +75,9 @@ const desc = (b.summary || b.impressions || `My notes on ${b.short}.`).split('\n
       </section>
     )}
     {modern && b.quotes.length > 0 && (
-      <section data-read={`book:${b.slug}:quotes`} data-words={wordCount(...b.quotes)}>
+      <section data-read={`book:${b.slug}:quotes`} data-words={wordCount(...b.quotes.map((q) => q.text))}>
         <p class="mono-label">My top 3 quotes</p>
-        {b.quotes.map((q) => <blockquote class="top-quote">{q}</blockquote>)}
+        {b.quotes.map((q) => <blockquote class="top-quote">{q.text}{q.title && <cite class="mono-meta">{q.title}{q.page != null ? ` · p. ${q.page}` : ''}</cite>}</blockquote>)}
       </section>
     )}
 
@@ -96,8 +96,7 @@ const desc = (b.summary || b.impressions || `My notes on ${b.short}.`).split('\n
             <li class="note">
               <div class="note-head">
                 <h4>{n.title}</h4>
-                {n.page != null && <span class="mono-meta">p. {n.page}</span>}
-                {n.page == null && n.chapter && <span class="mono-meta">{n.chapter}</span>}
+                {(n.chapter || n.page != null) && <span class="mono-meta">{[n.chapter, n.page != null ? `p. ${n.page}` : null].filter(Boolean).join(' · ')}</span>}
               </div>
               {(n.interpretation || n.quote) && (
                 <InkSeal id={`ref:${n.id}`} cost={INK.refNoteCost} label="" plain words={wordCount(n.interpretation, n.quote)}>
