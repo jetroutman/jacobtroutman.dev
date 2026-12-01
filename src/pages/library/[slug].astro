@@ -97,6 +97,7 @@ const desc = (b.summary || b.impressions || `My notes on ${b.short}.`).split('\n
               <div class="note-head">
                 <h4>{n.title}</h4>
                 {n.page != null && <span class="mono-meta">p. {n.page}</span>}
+                {n.page == null && n.chapter && <span class="mono-meta">{n.chapter}</span>}
               </div>
               {(n.interpretation || n.quote) && (
                 <InkSeal id={`ref:${n.id}`} cost={INK.refNoteCost} label="" plain words={wordCount(n.interpretation, n.quote)}>

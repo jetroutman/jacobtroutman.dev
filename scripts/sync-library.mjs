@@ -21,21 +21,30 @@ const relationIds = (pageId, prop) => relIds(pageId, prop?.relation ? { ...prop,
 const trimQuote = (q) => { const w = q.split(/\s+/); return w.length > 60 ? `${w.slice(0, 50).join(' ')}…` : q; };
 
 // A Reference Box (literature) note: "Quote" section, "Bibliography", "Interpretation" (Jacob's own words).
+// Older notes have no headings, just paragraphs in Jacob's words: a leading "Chapter …" line becomes the
+// note's chapter and the rest is read as the interpretation.
 async function refNote(id) {
   const page = await call(`/pages/${id}`);
   const P = page.properties;
-  let mode = null; const quote = [], interp = [];
+  let mode = null, seenHeading = false; const quote = [], interp = [], loose = [];
   for (const b of await allBlocks(id)) {
     const t = b.type, body = b[t] || {};
-    if (t.startsWith('heading_')) { const h = text(body.rich_text).toLowerCase(); mode = h.includes('quote') ? 'q' : h.includes('interpretation') ? 'i' : null; continue; }
+    if (t.startsWith('heading_')) { const h = text(body.rich_text).toLowerCase(); mode = h.includes('quote') ? 'q' : h.includes('interpretation') ? 'i' : null; seenHeading = true; continue; }
     const line = text(body.rich_text);
     if (!line) continue;
+    if (!seenHeading && ['paragraph', 'bulleted_list_item', 'numbered_list_item', 'quote'].includes(t)) loose.push(t === 'paragraph' || t === 'quote' ? line : `• ${line}`);
     if (mode === 'q' && (t === 'quote' || t === 'paragraph')) quote.push(line);
     if (mode === 'i' && ['paragraph', 'bulleted_list_item', 'numbered_list_item', 'quote'].includes(t)) interp.push(t === 'paragraph' || t === 'quote' ? line : `• ${line}`);
+  }
+  let chapter = null;
+  if (!quote.length && !interp.length && loose.length) {
+    if (/^chapter\b/i.test(loose[0])) chapter = loose.shift();
+    interp.push(...loose);
   }
   return {
     id: id.replace(/-/g, ''),
     title: text(P.Title?.title),
+    chapter,
     type: P['Note Type']?.select?.name || null,
     page: P.Page?.number ?? null,
     quote: quote.length ? trimQuote(quote.join(' ')) : null,

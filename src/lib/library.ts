@@ -8,7 +8,7 @@ export type Book = {
   unity?: string | null; critique?: string | null; questions?: string[]; quotes?: string[];
   impressions?: string | null; changed?: string | null; refNotes?: RefNote[];
 };
-export type RefNote = { id: string; title: string; type: string | null; page: number | null; quote: string | null; interpretation: string | null; created: string | null };
+export type RefNote = { id: string; title: string; type: string | null; page: number | null; chapter?: string | null; quote: string | null; interpretation: string | null; created: string | null };
 
 const slugify = (s: string) => s.toLowerCase().replace(/['’$]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60).replace(/-$/, '');
 
